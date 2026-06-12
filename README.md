@@ -1,70 +1,169 @@
-# macOS 微信数据库解密
+<div align="center">
 
-提取微信 (WeChat) 数据库密钥，解密 SQLCipher 加密的本地数据库，导出聊天记录。支持 MCP Server，让 AI 直接查询微信数据。
+# WeChat MCP Server
 
-## 快速开始
+[![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/)
+[![PyPI version](https://img.shields.io/pypi/v/wechat-mcp-server.svg)](https://pypi.org/project/wechat-mcp-server/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-### 1. 前置条件
+[中文](docs/README_zh.md) | English
 
-- macOS arm64，微信 4.x
-- 禁用 SIP：`csrutil disable`
-- 安装依赖：`brew install llvm sqlcipher`
+</div>
 
-### 2. 提取密钥
+An MCP server that automates WeChat on macOS using the Accessibility API and screen capture. It enables LLMs to interact with WeChat chats programmatically.
 
-确保微信已登录并正在运行：
+## Features
 
-```bash
-PYTHONPATH=$(lldb -P) python3 find_key_memscan.py
-```
+- 📨 Fetch recent messages from any chat (contact or group)
+- ✍️ Send automated replies based on chat history
+- 📷 Publish text-only Moments posts, with optional draft-only mode
+- 👥 Add contacts using WeChat ID with configurable privacy
+- 🔍 Smart chat search with exact name matching
+- 🤖 5 specialized Claude Code sub-agents for smart WeChat automation
 
-密钥保存到 `wechat_keys.json`。
+## Quick Start
 
-### 3. 解密数据库
-
-```bash
-python3 decrypt_db.py
-```
-
-### 4. 导出聊天记录
+### Installation
 
 ```bash
-# 列出所有会话
-python3 export_messages.py
-
-# 导出指定会话（支持模糊匹配联系人名）
-python3 export_messages.py -c "卡比"
-python3 export_messages.py -c wxid_xxx
-python3 export_messages.py -c 12345@chatroom
-
-# 导出最近 N 条
-python3 export_messages.py -c "卡比" -n 50
-
-# 搜索关键词
-python3 export_messages.py -s "关键词"
-
-# 导出所有会话
-python3 export_messages.py --all
+pip install wechat-mcp-server
 ```
 
-### 5. MCP Server（让 AI 直接查询）
-
-安装依赖并注册到 Claude Code：
+### Setup with Claude Code
 
 ```bash
-pip3 install fastmcp
-claude mcp add wechat -- python3 $(pwd)/mcp_server.py
+# If installed via pip
+claude mcp add --transport stdio wechat-mcp -- wechat-mcp
+
+# If using uv for development
+claude mcp add --transport stdio wechat-mcp -- uv --directory $(pwd) run wechat-mcp
 ```
 
-注册后 AI 可以直接调用以下能力：
+<details>
+<summary>Setup with Claude Desktop</summary>
 
-| Tool | 功能 |
-|------|------|
-| `get_recent_sessions` | 获取最近会话列表 |
-| `get_chat_history` | 查看聊天记录（支持模糊匹配） |
-| `search_messages` | 跨会话搜索关键词 |
-| `get_contacts` | 搜索联系人 |
+```json
+// If installed via pip
+{
+  "mcpServers": {
+    "wechat-mcp": {
+      "type": "stdio",
+      "command": "wechat-mcp"
+    }
+  }
+}
 
-## Thanks
+// If using uv for development
+{
+  "mcpServers": {
+    "wechat-mcp": {
+      "type": "stdio",
+      "command": "uv",
+      "args": [
+        "--directory",
+        "{path/to/wechat-mcp}",
+        "run",
+        "wechat-mcp"
+      ],
+    }
+  }
+}
+```
 
-- [ylytdeng/wechat-decrypt](https://github.com/ylytdeng/wechat-decrypt) — 内存搜索方案参考
+</details>
+
+<details>
+<summary>Setup with Codex</summary>
+
+```bash
+# If installed via pip
+codex mcp add wechat-mcp -- wechat-mcp
+
+# If using uv for development
+codex mcp add wechat-mcp -- uv --directory $(pwd) run wechat-mcp
+```
+
+</details>
+
+### macOS Permissions
+
+⚠️ **Important**: Grant Accessibility permissions to your terminal:
+
+1. Open **System Settings → Privacy & Security → Accessibility**
+2. Add your terminal application (Terminal.app, iTerm2, etc.)
+3. Ensure WeChat is running before using the server
+
+## Usage
+
+### Basic Commands
+
+```bash
+# Run with default stdio transport
+wechat-mcp --transport stdio
+
+# Run with HTTP transport
+wechat-mcp --transport streamable-http
+
+# Run with SSE transport
+wechat-mcp --transport sse
+```
+
+### Available MCP Tools
+
+- **`fetch_messages_by_chat`** - Get recent messages from a chat
+- **`reply_to_messages_by_chat`** - Send a reply to a chat
+- **`add_contact_by_wechat_id`** - Add a new contact using a WeChat ID and send a friend request
+- **`publish_moment_without_media`** - Publish a text-only Moments post (no photos or videos); optionally only prepare a draft without posting via `publish=False`
+
+See [detailed API documentation](docs/detailed-guide.md) for full tool specifications.
+
+## Claude Code Sub-Agents
+
+This project includes 5 intelligent sub-agents designed specifically for WeChat automation. They enable natural language control of WeChat through Claude Code.
+
+### Available Sub-Agents
+
+1. **Chat-summarizer** - Summarize chat history and extract key information
+2. **Auto-replier** - Auto-generate and send appropriate replies
+3. **Message-searcher** - Search chat history for specific content
+4. **Multi-chat-checker** - Monitor multiple chats and prioritize messages
+5. **Chat-insights** - Analyze relationship dynamics and communication patterns
+
+📖 [View complete sub-agents guide](.claude/agents/README.md)
+
+## Development
+
+### Local Setup with uv
+
+```bash
+# Install uv
+curl -LsSf https://astral.sh/uv/install.sh | sh
+
+# Clone and setup
+git clone https://github.com/yourusername/WeChat-MCP.git
+cd WeChat-MCP
+uv sync
+
+# Run locally
+uv run wechat-mcp --transport stdio
+```
+
+## Documentation
+
+- 📘 [Detailed Guide](docs/detailed-guide.md) - Complete API documentation and architecture
+- 🤖 [Sub-Agents Guide](.claude/agents/README.md) - How to use Claude Code sub-agents
+
+## Requirements
+
+- macOS (uses Accessibility API)
+- WeChat for Mac installed and running
+- Python 3.12+
+- Accessibility permissions for terminal
+
+## Contributing
+
+Contributions are welcome! Please feel free to submit a Pull Request.
+
+## License
+
+MIT License - see [LICENSE](LICENSE) file for details
